@@ -1,3 +1,5 @@
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 from decimal import Decimal
 from pathlib import Path
@@ -7,7 +9,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 
 from merge_clients import encode_json, fetch_page, fetch_source, merge_clients, normalize_email
-from merge_clients import normalize_phone, write_result
+from merge_clients import main, normalize_phone, write_result
 
 
 def crm(key, name, phone="", email="", amount=1, updated="2026-10-01T10:00:00Z", status="active"):
@@ -126,6 +128,41 @@ class MergeTest(unittest.TestCase):
         self.assertEqual(result["stats"]["duplicates_merged"], 1)
         self.assertEqual(result["stats"]["unique_clients"], 1)
         self.assertEqual(result["clients"][0]["name"], "Large")
+
+    def test_cli_amount_floor_after_transitive_merge(self):
+        customers = [
+            crm("1", "Combined", phone="+79160000001", amount="81.10"),
+            crm("2", "Combined", email="combined@example.test", amount="59.90"),
+            crm("3", "Below", email="below@example.test", amount="100.00"),
+            crm("4", "Above", email="above@example.test", amount="200.01"),
+            crm("5", "Exact", email="exact@example.test", amount="200"),
+            crm("6", "Spam", email="spam@example.test", amount="1000", status="spam"),
+        ]
+        balances = [
+            erp("1", "Combined", phones=["+79160000001"], emails=["combined@example.test"],
+                amount="59.00"),
+            erp("2", "Below", emails=["below@example.test"], amount="99.99"),
+        ]
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "result.json"
+            with (
+                patch.dict("os.environ", {"OOOBS_AUTH_TOKEN": "test-token"}),
+                patch("merge_clients.fetch_source", side_effect=[customers, balances]),
+                patch("sys.argv", ["merge_clients.py", "--output", str(output)]),
+                redirect_stdout(StringIO()),
+            ):
+                main()
+            result = json.loads(output.read_bytes(), parse_float=Decimal)
+
+        self.assertEqual({client["name"]: client["amount"] for client in result["clients"]}, {
+            "Above": Decimal("200.01"),
+            "Combined": Decimal("200.00"),
+            "Exact": Decimal("200"),
+        })
+        self.assertEqual(result["stats"], {
+            "crm_fetched": 6, "erp_fetched": 2, "records_dropped": 1,
+            "duplicates_merged": 3, "unique_clients": 3,
+        })
 
     def test_exact_json_and_idempotent_file(self):
         amount = Decimal("123456789012345678901234567890.01001")

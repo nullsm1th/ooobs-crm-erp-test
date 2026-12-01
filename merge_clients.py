@@ -344,7 +344,9 @@ def main() -> None:
     try:
         crm = fetch_source("crm", token)
         erp = fetch_source("erp", token)
-        result, service = merge_clients(crm, erp)
+        result, service = merge_clients(
+            crm, erp, include_amount=lambda amount: amount >= Decimal("200")
+        )
         write_result(args.output, result)
     except (ArithmeticError, KeyError, OSError, TypeError, ValueError) as error:
         parser.exit(1, f"Could not generate the result: {error}\n")
