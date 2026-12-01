@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Объединение CRM и 1С</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font: 16px/1.55 system-ui, sans-serif;
+      color: #172620;
+      background: #edf2ee;
+    }
+
+    body { margin: 0; }
+    [hidden] { display: none; }
+    main { max-width: 46rem; margin: 0 auto; padding: 10vh 1.5rem 3rem; }
+    h1 { font-size: clamp(2rem, 7vw, 3.75rem); line-height: 1.05; letter-spacing: -.05em; }
+    dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; }
+    dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 650; }
+    section { padding: .5rem 1.25rem; border-radius: .75rem; background: #fff; }
+    a { display: inline-block; margin-top: 1.5rem; color: #fff; background: #14503d;
+        padding: .7rem 1.05rem; border-radius: .5rem; text-decoration: none; }
+    a:hover, a:focus-visible { background: #092f23; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Объединение CRM и 1С</h1>
+    <section aria-label="Статистика">
+      <p id="status" role="status">Загружаем статистику…</p>
+      <dl id="stats" hidden>
+        <dt>Получено из CRM</dt><dd id="crm_fetched"></dd>
+        <dt>Получено из 1С</dt><dd id="erp_fetched"></dd>
+        <dt>Исключено до объединения</dt><dd id="records_dropped"></dd>
+        <dt>Объединено дублей</dt><dd id="duplicates_merged"></dd>
+        <dt>Клиентов в результате</dt><dd id="unique_clients"></dd>
+      </dl>
+    </section>
+    <a href="./result.json">Открыть result.json</a>
+  </main>
+  <script>
+    const status = document.getElementById("status");
+    const stats = document.getElementById("stats");
+    fetch("./result.json")
+      .then(response => {
+        if (!response.ok) throw new Error(response.status);
+        return response.json();
+      })
+      .then(result => {
+        for (const value of stats.querySelectorAll("dd")) {
+          value.textContent = result.stats[value.id];
+        }
+        status.hidden = true;
+        stats.hidden = false;
+      })
+      .catch(() => {
+        status.textContent = "Не удалось загрузить статистику.";
+      });
+  </script>
+</body>
+</html>

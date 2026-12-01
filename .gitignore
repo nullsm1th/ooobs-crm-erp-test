@@ -1,0 +1,7 @@
+.env
+.env.*
+/.local/
+/.netlify/
+/dist/
+__pycache__/
+*.py[cod]
